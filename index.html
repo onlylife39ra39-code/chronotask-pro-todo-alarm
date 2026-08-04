@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChronoTask Pro - Task & Alarm Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0f9ff', 100: '#e0f2fe', 500: '#0284c7', 600: '#0369a1', 700: '#075985' }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col font-sans">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-sky-500/20">
+          <i class="fa-solid fa-clock-rotate-left text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-sky-500 to-indigo-500 bg-clip-text text-transparent">ChronoTask Pro</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">スマートリマインダー &amp; 繰り返しタスク</p>
+        </div>
+      </div>
+      <!-- Clock & Controls -->
+      <div class="flex items-center gap-3">
+        <div class="hidden md:flex flex-col items-end px-3 py-1 bg-slate-100 dark:bg-slate-700/50 rounded-lg text-xs font-mono">
+          <span id="liveClock" class="font-bold text-slate-700 dark:text-slate-200">--:--:--</span>
+          <span id="liveDate" class="text-slate-500 dark:text-slate-400">----/--/--</span>
+        </div>
+        <button id="btnQuickAdd" class="bg-sky-600 hover:bg-sky-500 text-white font-medium px-4 py-2 rounded-lg shadow flex items-center gap-2 text-sm transition-all transform hover:scale-105 active:scale-95">
+          <i class="fa-solid fa-plus"></i><span class="hidden sm:inline">タスク追加</span>
+        </button>
+        <button id="themeToggle" class="p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors">
+          <i class="fa-solid fa-moon text-lg dark:hidden"></i>
+          <i class="fa-solid fa-sun text-lg hidden dark:block"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- App Container -->
+  <div class="max-w-7xl mx-auto w-full flex-1 p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Sidebar Navigation -->
+    <aside class="lg:col-span-3 flex flex-col gap-4">
+      <nav class="bg-white dark:bg-slate-800 rounded-2xl p-3 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-row lg:flex-col gap-1 overflow-x-auto">
+        <button data-tab="tasks" class="tab-btn active w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50">
+          <i class="fa-solid fa-list-check text-lg"></i><span>タスク一覧</span>
+          <span id="badgeTotalPending" class="ml-auto bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+        </button>
+        <button data-tab="calendar" class="tab-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+          <i class="fa-solid fa-calendar-days text-lg"></i><span>カレンダー</span>
+        </button>
+        <button data-tab="matrix" class="tab-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+          <i class="fa-solid fa-table-cells-large text-lg"></i><span>重要度マトリクス</span>
+        </button>
+        <button data-tab="analytics" class="tab-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+          <i class="fa-solid fa-chart-pie text-lg"></i><span>分析 &amp; 統計</span>
+        </button>
+        <button data-tab="settings" class="tab-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all">
+          <i class="fa-solid fa-sliders text-lg"></i><span>アラーム設定</span>
+        </button>
+      </nav>
+
+      <!-- Summary Cards -->
+      <div class="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">本日の進捗</h3>
+        <div class="flex items-center justify-between text-sm">
+          <span class="text-slate-600 dark:text-slate-300">完了率</span>
+          <span id="statCompletionRate" class="font-bold text-emerald-500">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
+          <div id="statProgressBar" class="bg-gradient-to-r from-sky-500 to-emerald-500 h-full w-0 transition-all duration-500"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/50 text-center">
+          <div class="p-2 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <div id="statCompletedToday" class="text-lg font-bold text-slate-800 dark:text-slate-100">0</div>
+            <div class="text-[10px] text-slate-500">本日完了</div>
+          </div>
+          <div class="p-2 bg-slate-50 dark:bg-slate-700/30 rounded-xl">
+            <div id="statUpcomingAlarms" class="text-lg font-bold text-amber-500">0</div>
+            <div class="text-[10px] text-slate-500">待機中アラーム</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="lg:col-span-9 flex flex-col gap-4">
+      <!-- TAB 1: TASK LIST -->
+      <section id="tab-tasks" class="tab-content flex flex-col gap-4">
+        <!-- Filter & Search Bar -->
+        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-wrap gap-3 items-center justify-between">
+          <div class="relative flex-1 min-w-[200px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+            <input type="text" id="searchInput" placeholder="タスク名や説明で検索..." class="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
+          </div>
+          <div class="flex flex-wrap gap-2 text-sm">
+            <select id="filterCategory" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="ALL">すべてのカテゴリ</option>
+              <option value="Work">仕事 (Work)</option>
+              <option value="Personal">プライベート</option>
+              <option value="Health">健康・運動</option>
+              <option value="Study">学習・読書</option>
+            </select>
+            <select id="filterPriority" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="ALL">すべての優先度</option>
+              <option value="HIGH">高優先度</option>
+              <option value="MEDIUM">中優先度</option>
+              <option value="LOW">低優先度</option>
+            </select>
+            <select id="sortBy" class="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <option value="dueDateAsc">日時が近い順</option>
+              <option value="dueDateDesc">日時が遠い順</option>
+              <option value="priorityDesc">優先度が高い順</option>
+              <option value="createdDesc">作成が新しい順</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Filter Chips -->
+        <div class="flex gap-2 overflow-x-auto pb-1 text-xs font-medium">
+          <button class="filter-chip active px-3 py-1.5 rounded-full bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-800 transition-all" data-filter="all">すべて</button>
+          <button class="filter-chip px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 transition-all" data-filter="today">本日</button>
+          <button class="filter-chip px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 transition-all" data-filter="upcoming">今後の予定</button>
+          <button class="filter-chip px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 transition-all" data-filter="recurring">繰り返し</button>
+          <button class="filter-chip px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 transition-all" data-filter="completed">完了済み</button>
+        </div>
+
+        <!-- Task Card Container -->
+        <div id="taskList" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 2: CALENDAR -->
+      <section id="tab-calendar" class="tab-content hidden flex-col gap-4">
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <h2 id="calendarMonthYear" class="text-lg font-bold">----年 --月</h2>
+              <div class="flex items-center gap-1">
+                <button id="calPrev" class="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"><i class="fa-solid fa-chevron-left"></i></button>
+                <button id="calToday" class="px-2.5 py-1 text-xs bg-slate-100 dark:bg-slate-700 rounded-lg hover:bg-slate-200">今日</button>
+                <button id="calNext" class="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"><i class="fa-solid fa-chevron-right"></i></button>
+              </div>
+            </div>
+            <span class="text-xs text-slate-500">日付選択で該当日のタスクを表示</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center font-bold text-xs text-slate-400 py-2 border-b border-slate-100 dark:border-slate-700">
+            <div class="text-rose-500">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="text-sky-500">土</div>
+          </div>
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-sm"></div>
+        </div>
+        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+          <h3 id="selectedDateTitle" class="font-bold text-sm mb-3 text-slate-600 dark:text-slate-300">選択された日付のタスク</h3>
+          <div id="calendarTaskList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: MATRIX -->
+      <section id="tab-matrix" class="tab-content hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/50 p-4 rounded-2xl flex flex-col gap-3 min-h-[220px]">
+          <div class="flex items-center justify-between border-b border-rose-200 dark:border-rose-900 pb-2">
+            <span class="font-bold text-rose-600 dark:text-rose-400 text-sm flex items-center gap-2"><i class="fa-solid fa-fire"></i> 第1象限: 緊急 × 重要 (すぐやる)</span>
+            <span id="countM1" class="text-xs bg-rose-200 dark:bg-rose-900 text-rose-800 dark:text-rose-200 font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="matrixQ1" class="space-y-2 flex-1"></div>
+        </div>
+        <div class="bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 p-4 rounded-2xl flex flex-col gap-3 min-h-[220px]">
+          <div class="flex items-center justify-between border-b border-amber-200 dark:border-amber-900 pb-2">
+            <span class="font-bold text-amber-600 dark:text-amber-400 text-sm flex items-center gap-2"><i class="fa-solid fa-calendar-check"></i> 第2象限: 非緊急 × 重要 (計画する)</span>
+            <span id="countM2" class="text-xs bg-amber-200 dark:bg-amber-900 text-amber-800 dark:text-amber-200 font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="matrixQ2" class="space-y-2 flex-1"></div>
+        </div>
+        <div class="bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-900/50 p-4 rounded-2xl flex flex-col gap-3 min-h-[220px]">
+          <div class="flex items-center justify-between border-b border-sky-200 dark:border-sky-900 pb-2">
+            <span class="font-bold text-sky-600 dark:text-sky-400 text-sm flex items-center gap-2"><i class="fa-solid fa-user-clock"></i> 第3象限: 緊急 × 非重要 (委任/効率化)</span>
+            <span id="countM3" class="text-xs bg-sky-200 dark:bg-sky-900 text-sky-800 dark:text-sky-200 font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="matrixQ3" class="space-y-2 flex-1"></div>
+        </div>
+        <div class="bg-slate-100/50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 p-4 rounded-2xl flex flex-col gap-3 min-h-[220px]">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2">
+            <span class="font-bold text-slate-600 dark:text-slate-400 text-sm flex items-center gap-2"><i class="fa-solid fa-trash-can"></i> 第4象限: 非緊急 × 非重要 (削除検討)</span>
+            <span id="countM4" class="text-xs bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold px-2 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="matrixQ4" class="space-y-2 flex-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ANALYTICS -->
+      <section id="tab-analytics" class="tab-content hidden flex-col gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col items-center justify-center text-center">
+            <div class="text-3xl font-extrabold text-sky-500 mb-1" id="analyticsStreak">0 日</div>
+            <div class="text-xs text-slate-500">連続達成ストリーク</div>
+          </div>
+          <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col items-center justify-center text-center">
+            <div class="text-3xl font-extrabold text-emerald-500 mb-1" id="analyticsTotalCompleted">0 個</div>
+            <div class="text-xs text-slate-500">累計完了タスク</div>
+          </div>
+          <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col items-center justify-center text-center">
+            <div class="text-3xl font-extrabold text-indigo-500 mb-1" id="analyticsOnTimeRate">100%</div>
+            <div class="text-xs text-slate-500">期日内達成率</div>
+          </div>
+        </div>
+        <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-4">
+          <h3 class="font-bold text-sm">直近7日間のタスク完了実績</h3>
+          <div class="h-48 w-full flex items-end justify-between gap-2 pt-6 px-4" id="chartBars"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SETTINGS & AUDIO -->
+      <section id="tab-settings" class="tab-content hidden flex-col gap-4">
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-6">
+          <h2 class="text-lg font-bold border-b border-slate-100 dark:border-slate-700 pb-3 flex items-center gap-2"><i class="fa-solid fa-bell text-sky-500"></i> アラーム &amp; 通知設定</h2>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-medium text-sm">ブラウザ通知許可</div>
+                <div class="text-xs text-slate-500">デスクトップ通知を有効にしてバックグラウンドで通知を受信</div>
+              </div>
+              <button id="btnEnableNotifications" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-sky-500 hover:text-white rounded-xl text-xs font-bold transition-all">通知設定を確認</button>
+            </div>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-medium text-sm">デフォルトのアラーム音</div>
+                <div class="text-xs text-slate-500">Web Audio API合成音で再現されます</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="defaultSoundSelect" class="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl px-3 py-1.5 text-xs">
+                  <option value="chime">チャイム (Chime)</option>
+                  <option value="digital">デジタルビープ (Digital)</option>
+                  <option value="urgent">緊急サイレン (Siren)</option>
+                  <option value="gentle">優しいベル (Bell)</option>
+                </select>
+                <button id="btnTestSound" class="px-3 py-1.5 bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300 rounded-xl text-xs font-medium hover:bg-sky-200"><i class="fa-solid fa-volume-high"></i> テスト再生</button>
+              </div>
+            </div>
+          </div>
+          <h2 class="text-lg font-bold border-b border-slate-100 dark:border-slate-700 pb-3 pt-4 flex items-center gap-2"><i class="fa-solid fa-database text-indigo-500"></i> データ管理</h2>
+          <div class="flex flex-wrap gap-3">
+            <button id="btnExportData" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-download"></i> JSONエクスポート</button>
+            <label class="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer">
+              <i class="fa-solid fa-upload"></i> JSONインポート
+              <input type="file" id="importFileInput" class="hidden" accept=".json">
+            </label>
+            <button id="btnExportCSV" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 rounded-xl text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-file-csv"></i> CSV出力</button>
+            <button id="btnResetData" class="px-4 py-2 bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-200 rounded-xl text-xs font-bold flex items-center gap-2 ml-auto"><i class="fa-solid fa-rotate-left"></i> 初期サンプルに戻す</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Task Form (Add / Edit) -->
+  <div id="taskModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-lg">新規タスク作成</h3>
+        <button id="btnCloseModal" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form id="taskForm" class="p-6 space-y-4 overflow-y-auto flex-1">
+        <input type="hidden" id="taskId">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">タスク名 <span class="text-rose-500">*</span></label>
+          <input type="text" id="taskTitle" required placeholder="例: 週次レポートの作成" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1">詳細・メモ</label>
+          <textarea id="taskDescription" rows="2" placeholder="詳細な作業手順やメモを入力..." class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">期限日 <span class="text-rose-500">*</span></label>
+            <input type="date" id="taskDueDate" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">時刻 <span class="text-rose-500">*</span></label>
+            <input type="time" id="taskDueTime" required class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">優先度</label>
+            <select id="taskPriority" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <option value="HIGH">高 (Urgent)</option>
+              <option value="MEDIUM" selected>中 (Normal)</option>
+              <option value="LOW">低 (Low)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">カテゴリ</label>
+            <select id="taskCategory" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <option value="Work">仕事 (Work)</option>
+              <option value="Personal">プライベート</option>
+              <option value="Health">健康・運動</option>
+              <option value="Study">学習・読書</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 border-t border-slate-100 dark:border-slate-700 pt-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">繰り返し (Recurrence)</label>
+            <select id="taskRepeat" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <option value="none">繰り返しなし</option>
+              <option value="daily">毎日</option>
+              <option value="weekdays">平日 (月〜金)</option>
+              <option value="weekly">毎週</option>
+              <option value="monthly">毎月</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 mb-1">アラーム音</label>
+            <select id="taskSound" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:outline-none">
+              <option value="chime">チャイム</option>
+              <option value="digital">デジタル</option>
+              <option value="urgent">緊急音</option>
+              <option value="gentle">優しいベル</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <input type="checkbox" id="taskAlarmEnabled" checked class="w-4 h-4 text-sky-600 rounded border-slate-300 focus:ring-sky-500">
+          <label for="taskAlarmEnabled" class="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">指定時刻にアラーム通知を発動する</label>
+        </div>
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100 dark:border-slate-700">
+          <button type="button" id="btnCancelModal" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-700 dark:text-slate-300">キャンセル</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow">保存する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Alarm Trigger Modal Alert Overlay -->
+  <div id="alarmOverlay" class="fixed inset-0 bg-rose-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden animate-pulse">
+    <div class="bg-white dark:bg-slate-800 border-2 border-rose-500 rounded-3xl p-6 shadow-2xl max-w-md w-full text-center flex flex-col items-center gap-4">
+      <div class="w-20 h-20 bg-rose-100 dark:bg-rose-950 rounded-full flex items-center justify-center text-rose-500 text-3xl animate-bounce">
+        <i class="fa-solid fa-bell"></i>
+      </div>
+      <div>
+        <span class="text-xs uppercase font-extrabold text-rose-500 tracking-widest">ALARM NOTIFICATION</span>
+        <h2 id="alarmModalTitle" class="text-2xl font-black text-slate-800 dark:text-slate-100 mt-1">タスクの時刻です！</h2>
+        <p id="alarmModalDesc" class="text-sm text-slate-500 dark:text-slate-400 mt-2">指定した時間になりました。</p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 w-full pt-4 border-t border-slate-100 dark:border-slate-700">
+        <button id="btnSnoozeAlarm" class="py-3 px-4 bg-amber-500 hover:bg-amber-400 text-white font-bold rounded-xl text-sm shadow flex items-center justify-center gap-2">
+          <i class="fa-solid fa-rotate-right"></i> スヌーズ (5分)
+        </button>
+        <button id="btnDismissAlarm" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm shadow flex items-center justify-center gap-2">
+          <i class="fa-solid fa-check"></i> 完了 / 停止
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main App Script -->
+  <script>
+    // Local Storage State Management
+    const STORAGE_KEY = 'chronotask_pro_data_v1';
+    let appState = {
+      tasks: [],
+      settings: { defaultSound: 'chime' },
+      streak: 1
+    };
+
+    // Audio Context Setup
+    let audioCtx = null;
+    let currentAlarmOsc = null;
+    let currentAlarmInterval = null;
+    let activeAlarmTask = null;
+
+    // Calendar State
+    let calendarDate = new Date();
+    let selectedCalendarDay = null;
+
+    // Initialize Initial Sample Tasks
+    const sampleTasks = [
+      {
+        id: 'task-1',
+        title: '毎日の朝会・タスク確認',
+        description: 'チーム全体の進行状態と本日のTodoをチェックする',
+        dueDate: new Date(Date.now() + 1800000).toISOString().split('T')[0],
+        dueTime: new Date(Date.now() + 1800000).toTimeString().substring(0, 5),
+        priority: 'HIGH',
+        category: 'Work',
+        repeat: 'daily',
+        alarmEnabled: true,
+        sound: 'chime',
+        completed: false,
+        created: new Date().toISOString()
+      },
+      {
+        id: 'task-2',
+        title: '健康維持のための30分ウォーク',
+        description: '水分補給をしながら近所を散歩する',
+        dueDate: new Date().toISOString().split('T')[0],
+        dueTime: '18:00',
+        priority: 'MEDIUM',
+        category: 'Health',
+        repeat: 'daily',
+        alarmEnabled: true,
+        sound: 'gentle',
+        completed: false,
+        created: new Date().toISOString()
+      }
+    ];
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          appState = JSON.parse(saved);
+        } else {
+          appState.tasks = sampleTasks;
+          saveData();
+        }
+      } catch (e) {
+        console.error('Failed to load data:', e);
+        appState.tasks = sampleTasks;
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Failed to save data:', e);
+      }
+    }
+
+    // Sound Synthesizer via Web Audio API
+    function playTone(type = 'chime') {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+      if (type === 'chime') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.3); // C6
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.6);
+      } else if (type === 'digital') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(800, now);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.setValueAtTime(0, now + 0.1);
+        gain.gain.setValueAtTime(0.2, now + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'urgent') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(900, now);
+        osc.frequency.linearRampToValueAtTime(400, now + 0.25);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else {
+        // gentle bell
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+        osc.start(now);
+        osc.stop(now + 1.2);
+      }
+    }
+
+    function startAlarmLoop(type) {
+      stopAlarmLoop();
+      playTone(type);
+      currentAlarmInterval = setInterval(() => {
+        playTone(type);
+      }, 1200);
+    }
+
+    function stopAlarmLoop() {
+      if (currentAlarmInterval) {
+        clearInterval(currentAlarmInterval);
+        currentAlarmInterval = null;
+      }
+    }
+
+    // Toast System
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800 dark:bg-slate-100 dark:text-slate-800';
+      toast.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold transition-all transform translate-y-2 opacity-0 flex items-center gap-2 pointer-events-auto`;
+      toast.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-circle-check' : type === 'error' ? 'fa-circle-exclamation' : 'fa-info-circle'}"></i> <span>${msg}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 10);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // UI Render Functions
+    function renderTasks() {
+      const container = document.getElementById('taskList');
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const category = document.getElementById('filterCategory').value;
+      const priority = document.getElementById('filterPriority').value;
+      const sortBy = document.getElementById('sortBy').value;
+      const activeChip = document.querySelector('.filter-chip.active')?.dataset.filter || 'all';
+
+      let filtered = appState.tasks.filter(t => {
+        const matchSearch = t.title.toLowerCase().includes(search) || (t.description && t.description.toLowerCase().includes(search));
+        const matchCategory = category === 'ALL' || t.category === category;
+        const matchPriority = priority === 'ALL' || t.priority === priority;
+        let matchChip = true;
+        const todayStr = new Date().toISOString().split('T')[0];
+        if (activeChip === 'today') matchChip = t.dueDate === todayStr;
+        if (activeChip === 'upcoming') matchChip = !t.completed && t.dueDate >= todayStr;
+        if (activeChip === 'recurring') matchChip = t.repeat &amp;&amp; t.repeat !== 'none';
+        if (activeChip === 'completed') matchChip = t.completed;
+        return matchSearch &amp;&amp; matchCategory &amp;&amp; matchPriority &amp;&amp; matchChip;
+      });
+
+      // Sorting
+      filtered.sort((a, b) => {
+        if (sortBy === 'dueDateAsc') return (a.dueDate + a.dueTime).localeCompare(b.dueDate + b.dueTime);
+        if (sortBy === 'dueDateDesc') return (b.dueDate + b.dueTime).localeCompare(a.dueDate + a.dueTime);
+        if (sortBy === 'priorityDesc') {
+          const pMap = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+          return pMap[b.priority] - pMap[a.priority];
+        }
+        return new Date(b.created) - new Date(a.created);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 text-slate-400 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700"><i class="fa-regular fa-folder-open text-4xl mb-2"></i><p class="text-sm">一致するタスクが見つかりませんでした。</p></div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(t => {
+        const isOverdue = !t.completed &amp;&amp; (t.dueDate + 'T' + t.dueTime) < new Date().toISOString().substring(0, 16);
+        const priorityBadge = t.priority === 'HIGH' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300' : t.priority === 'MEDIUM' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
+        const categoryBadge = 'bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-300';
+        return `
+          <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border ${isOverdue ? 'border-rose-400 dark:border-rose-700' : 'border-slate-200 dark:border-slate-700'} shadow-sm hover:shadow-md transition-all flex items-start gap-3 group ${t.completed ? 'opacity-60' : ''}">
+            <button onclick="toggleTaskComplete('${t.id}')" class="mt-1 w-6 h-6 rounded-lg border ${t.completed ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 hover:border-sky-500'} flex items-center justify-center transition-colors">
+              ${t.completed ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
+            </button>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap mb-1">
+                <h3 class="font-bold text-sm ${t.completed ? 'line-through text-slate-400' : ''} truncate">${escapeHtml(t.title)}</h3>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${priorityBadge}">${t.priority}</span>
+                <span class="text-[10px] font-medium px-2 py-0.5 rounded-md ${categoryBadge}">${t.category}</span>
+                ${t.repeat &amp;&amp; t.repeat !== 'none' ? `<span class="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-500 px-2 py-0.5 rounded-md font-bold"><i class="fa-solid fa-rotate-right"></i> ${t.repeat}</span>` : ''}
+              </div>
+              ${t.description ? `<p class="text-xs text-slate-500 dark:text-slate-400 mb-2 line-clamp-2">${escapeHtml(t.description)}</p>` : ''}
+              <div class="flex items-center gap-4 text-xs font-mono ${isOverdue ? 'text-rose-500 font-bold' : 'text-slate-400'}">
+                <span><i class="fa-regular fa-calendar-check mr-1"></i>${t.dueDate} ${t.dueTime}</span>
+                ${t.alarmEnabled ? '<span class="text-sky-500"><i class="fa-solid fa-bell mr-1"></i>アラームON</span>' : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+              <button onclick="editTask('${t.id}')" class="p-1.5 text-slate-400 hover:text-sky-500 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button onclick="deleteTask('${t.id}')" class="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      updateStats();
+    }
+
+    function updateStats() {
+      const pendingCount = appState.tasks.filter(t => !t.completed).length;
+      document.getElementById('badgeTotalPending').innerText = pendingCount;
+      const todayStr = new Date().toISOString().split('T')[0];
+      const completedToday = appState.tasks.filter(t => t.completed &amp;&amp; t.dueDate === todayStr).length;
+      const totalToday = appState.tasks.filter(t => t.dueDate === todayStr).length;
+      const rate = totalToday > 0 ? Math.round((completedToday / totalToday) * 100) : 0;
+      document.getElementById('statCompletionRate').innerText = `${rate}%`;
+      document.getElementById('statProgressBar').style.width = `${rate}%`;
+      document.getElementById('statCompletedToday').innerText = completedToday;
+      document.getElementById('statUpcomingAlarms').innerText = appState.tasks.filter(t => !t.completed &amp;&amp; t.alarmEnabled).length;
+      renderMatrix();
+      renderAnalytics();
+    }
+
+    function renderMatrix() {
+      const q1 = document.getElementById('matrixQ1');
+      const q2 = document.getElementById('matrixQ2');
+      const q3 = document.getElementById('matrixQ3');
+      const q4 = document.getElementById('matrixQ4');
+      [q1, q2, q3, q4].forEach(el => el.innerHTML = '');
+      let c1=0, c2=0, c3=0, c4=0;
+      appState.tasks.filter(t => !t.completed).forEach(t => {
+        const isHigh = t.priority === 'HIGH';
+        const isDueSoon = (new Date(t.dueDate + 'T' + t.dueTime) - new Date()) < (24 * 3600 * 1000);
+        const itemHtml = `<div class="bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs shadow-sm flex items-center justify-between"><span class="font-medium truncate">${escapeHtml(t.title)}</span><span class="text-[10px] text-slate-400 ml-2 font-mono">${t.dueDate}</span></div>`;
+        if (isHigh &amp;&amp; isDueSoon) { q1.innerHTML += itemHtml; c1++; }
+        else if (isHigh &amp;&amp; !isDueSoon) { q2.innerHTML += itemHtml; c2++; }
+        else if (!isHigh &amp;&amp; isDueSoon) { q3.innerHTML += itemHtml; c3++; }
+        else { q4.innerHTML += itemHtml; c4++; }
+      });
+      document.getElementById('countM1').innerText = c1;
+      document.getElementById('countM2').innerText = c2;
+      document.getElementById('countM3').innerText = c3;
+      document.getElementById('countM4').innerText = c4;
+    }
+
+    function renderAnalytics() {
+      const completedTotal = appState.tasks.filter(t => t.completed).length;
+      document.getElementById('analyticsTotalCompleted').innerText = `${completedTotal} 個`;
+      document.getElementById('analyticsStreak').innerText = `${appState.streak || 1} 日`;
+      
+      // Generate last 7 days bar chart
+      const chart = document.getElementById('chartBars');
+      chart.innerHTML = '';
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dateStr = d.toISOString().split('T')[0];
+        const count = appState.tasks.filter(t => t.completed &amp;&amp; t.dueDate === dateStr).length;
+        const heightPercent = Math.min(count * 25, 100);
+        const dayName = ['日','月','火','水','木','金','土'][d.getDay()];
+        chart.innerHTML += `
+          <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <span class="text-[10px] font-bold text-sky-500">${count}</span>
+            <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-t-lg flex items-end overflow-hidden h-32">
+              <div class="bg-gradient-to-t from-sky-500 to-indigo-500 w-full transition-all duration-500 rounded-t-lg" style="height: ${heightPercent}%"></div>
+            </div>
+            <span class="text-[10px] text-slate-400 font-medium">${dayName}</span>
+          </div>
+        `;
+      }
+    }
+
+    function renderCalendar() {
+      const year = calendarDate.getFullYear();
+      const month = calendarDate.getMonth();
+      document.getElementById('calendarMonthYear').innerText = `${year}年 ${month + 1}月`;
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      for (let i = 0; i < firstDay; i++) {
+        grid.innerHTML += `<div class="h-12 border border-transparent"></div>`;
+      }
+
+      const todayStr = new Date().toISOString().split('T')[0];
+      for (let day = 1; day <= daysInMonth; day++) {
+        const currentStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayTasks = appState.tasks.filter(t => t.dueDate === currentStr);
+        const isToday = currentStr === todayStr;
+        const isSelected = selectedCalendarDay === currentStr;
+        grid.innerHTML += `
+          <div onclick="selectCalendarDay('${currentStr}')" class="h-12 border border-slate-100 dark:border-slate-700/50 rounded-xl p-1 flex flex-col items-center justify-between cursor-pointer transition-all ${isToday ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-300' : ''} ${isSelected ? 'ring-2 ring-sky-500' : ''} hover:bg-slate-50 dark:hover:bg-slate-700/30">
+            <span class="text-xs font-bold ${isToday ? 'text-sky-600 dark:text-sky-400' : ''}">${day}</span>
+            <div class="flex gap-0.5 max-w-full overflow-hidden">
+              ${dayTasks.slice(0, 3).map(t => `<div class="w-1.5 h-1.5 rounded-full ${t.completed ? 'bg-slate-300' : 'bg-sky-500'}"></div>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function selectCalendarDay(dateStr) {
+      selectedCalendarDay = dateStr;
+      renderCalendar();
+      const listContainer = document.getElementById('calendarTaskList');
+      document.getElementById('selectedDateTitle').innerText = `${dateStr} のタスク一覧`;
+      const dayTasks = appState.tasks.filter(t => t.dueDate === dateStr);
+      if (dayTasks.length === 0) {
+        listContainer.innerHTML = `<p class="text-xs text-slate-400 py-2">この日のタスクはありません。</p>`;
+        return;
+      }
+      listContainer.innerHTML = dayTasks.map(t => `
+        <div class="p-2.5 bg-slate-50 dark:bg-slate-700/40 rounded-xl flex items-center justify-between text-xs">
+          <span class="font-medium ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</span>
+          <span class="font-mono text-slate-400">${t.dueTime}</span>
+        </div>
+      `).join('');
+    }
+
+    // Task Actions
+    function toggleTaskComplete(id) {
+      const task = appState.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.completed = !task.completed;
+
+      // Handle Recurring Task creation upon completion
+      if (task.completed &amp;&amp; task.repeat &amp;&amp; task.repeat !== 'none') {
+        createNextRecurringTask(task);
+      }
+
+      saveData();
+      renderTasks();
+      showToast(task.completed ? 'タスクを完了にしました！' : 'タスクを未完了に戻しました', 'success');
+    }
+
+    function createNextRecurringTask(baseTask) {
+      const currentDue = new Date(baseTask.dueDate + 'T' + baseTask.dueTime);
+      let nextDue = new Date(currentDue);
+      if (baseTask.repeat === 'daily') {
+        nextDue.setDate(nextDue.getDate() + 1);
+      } else if (baseTask.repeat === 'weekdays') {
+        do {
+          nextDue.setDate(nextDue.getDate() + 1);
+        } while (nextDue.getDay() === 0 || nextDue.
